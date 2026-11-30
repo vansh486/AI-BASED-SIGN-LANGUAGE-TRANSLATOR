@@ -229,6 +229,7 @@ def train_model(args: argparse.Namespace) -> dict[str, Any]:
                     "class_names": dataset.class_names,
                     "sequence_length": args.sequence_length,
                     "feature_dim": FEATURE_DIM,
+                    "preprocessing_version": 2,
                     "augmentation": augmentation_config.to_dict(),
                     "training": {
                         "seed": args.seed,

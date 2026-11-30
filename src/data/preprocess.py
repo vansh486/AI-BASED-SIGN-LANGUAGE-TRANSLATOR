@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 from src.data.landmarks import LandmarkExtractor
+from src.data.loader import validate_sequence
 from src.utils.io import atomic_json_save, load_json_object
 
 
@@ -112,6 +113,7 @@ def preprocess_videos(
                 output_file = class_output / f"{video_path.stem}.npy"
                 if output_file.exists() and not overwrite:
                     sequence = np.load(output_file, allow_pickle=False)
+                    validate_sequence(sequence, output_file)
                     print(f"Skipping existing file: {output_file}")
                 else:
                     sequence = extract_video_sequence(video_path, extractor)

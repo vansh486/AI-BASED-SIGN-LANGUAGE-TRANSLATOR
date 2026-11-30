@@ -1,8 +1,16 @@
-export type ModelInfo = {
+export type ModelProfile = {
   model_name?: string;
+  available?: boolean;
+  message?: string;
+  supported_labels?: string[];
+  sequence_length?: number;
+  minimum_confidence?: number;
+  [key: string]: unknown;
+};
+
+export type ModelInfo = ModelProfile & {
   status?: string;
   labels?: string[];
-  supported_labels?: string[];
   features?: {
     live_sign_recognition?: boolean;
     video_prediction?: boolean;
@@ -13,7 +21,7 @@ export type ModelInfo = {
     text_to_speech?: boolean;
     avatar_motion?: boolean;
   };
-  [key: string]: unknown;
+  models?: Partial<Record<"custom" | "include50", ModelProfile>>;
 };
 
 export type RecognitionMessage = {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import json
+import logging
 from pathlib import Path
 from typing import Literal
 
@@ -37,6 +38,7 @@ from src.data.landmarks import LandmarkExtractor
 
 
 MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024
+logger = logging.getLogger(__name__)
 
 
 class SpeechToSignRequest(BaseModel):
@@ -46,10 +48,20 @@ class SpeechToSignRequest(BaseModel):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     device = configured_device()
-    app.state.recognition = {
-        profile: await run_in_threadpool(RecognitionEngine, checkpoint, device)
-        for profile, checkpoint in configured_checkpoints().items()
-    }
+    engines: dict[str, RecognitionEngine] = {}
+    unavailable_profiles: dict[str, str] = {}
+    for profile, checkpoint in configured_checkpoints().items():
+        try:
+            engines[profile] = await run_in_threadpool(
+                RecognitionEngine, checkpoint, device
+            )
+        except Exception:
+            # A secondary model must not make the primary live-recognition workflow
+            # unavailable. Preserve technical details in server logs only.
+            logger.exception("Could not load recognition profile '%s' from %s", profile, checkpoint)
+            unavailable_profiles[profile] = "Model profile is unavailable. Check server logs."
+    app.state.recognition = engines
+    app.state.unavailable_profiles = unavailable_profiles
     yield
 
 
@@ -90,21 +102,50 @@ def get_engine(profile: str = "custom") -> RecognitionEngine:
 
 
 @app.get("/api/v1/health")
-async def health() -> dict[str, str]:
-    get_engines()
-    return {"status": "ok"}
+async def health() -> dict:
+    engines = getattr(app.state, "recognition", {})
+    return {
+        "status": "ok" if "custom" in engines else "degraded",
+        "models": {
+            profile: "ready" for profile in engines
+        }
+        | {
+            profile: "unavailable"
+            for profile in getattr(app.state, "unavailable_profiles", {})
+        },
+    }
 
 
 @app.get("/api/v1/model")
 async def model_info() -> dict:
-    engines = get_engines()
+    engines = getattr(app.state, "recognition", {})
+    unavailable_profiles = getattr(app.state, "unavailable_profiles", {})
+    if not engines:
+        return {
+            "status": "degraded",
+            "supported_labels": [],
+            "features": {"text_to_gloss": True},
+            "models": {
+                profile: {"available": False, "message": message}
+                for profile, message in unavailable_profiles.items()
+            },
+        }
+    primary_engine = engines.get("custom") or next(iter(engines.values()))
     return {
-        **engines["custom"].model_info,
+        **primary_engine.model_info,
+        "status": "ok" if "custom" in engines else "degraded",
         "features": {
-            **engines["custom"].model_info["features"],
+            **primary_engine.model_info["features"],
             "text_to_gloss": True,
         },
-        "models": {profile: engine.model_info for profile, engine in engines.items()},
+        "models": {
+            profile: {**engine.model_info, "available": True}
+            for profile, engine in engines.items()
+        }
+        | {
+            profile: {"available": False, "message": message}
+            for profile, message in unavailable_profiles.items()
+        },
     }
 
 

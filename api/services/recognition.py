@@ -14,16 +14,19 @@ import numpy as np
 import torch
 
 from src.data.landmarks import FEATURE_DIM, LandmarkExtractor
-from src.data.loader import resample_sequence, validate_sequence
-from src.inference.predict import load_model
+from src.data.loader import resample_sequence, resample_sequence_legacy, validate_sequence
+from src.inference.predict import is_no_sign, load_model
 from api.services.nlp import gloss_to_english
 
 
 MAX_JPEG_BYTES = 1_000_000
 MAX_IMAGE_PIXELS = 2_073_600
 MAX_VIDEO_FRAMES = 500
+MAX_LANDMARK_FRAMES = 150
 MIN_LIVE_FRAMES = 20
 LIVE_WINDOW_FRAMES = 20
+MIN_HAND_FRAMES = 5
+MIN_HAND_FRAME_FRACTION = 0.15
 
 
 class InvalidMediaError(ValueError):
@@ -58,6 +61,12 @@ class RecognitionEngine:
             )
         self.class_names: list[str] = self.checkpoint["class_names"]
         self.sequence_length: int = self.checkpoint["sequence_length"]
+        self.preprocessing_version = self.checkpoint.get("preprocessing_version", 1)
+        if self.preprocessing_version not in {1, 2}:
+            raise ValueError(
+                f"Unsupported preprocessing version: {self.preprocessing_version}."
+            )
+        self.minimum_confidence = configured_minimum_confidence()
         self._prediction_lock = threading.Lock()
 
     @property
@@ -70,7 +79,9 @@ class RecognitionEngine:
             "device": str(self.device),
             "sequence_length": self.sequence_length,
             "feature_dim": FEATURE_DIM,
+            "preprocessing_version": self.preprocessing_version,
             "supported_labels": self.class_names,
+            "minimum_confidence": self.minimum_confidence,
             "features": {
                 "live_sign_recognition": True,
                 "video_prediction": True,
@@ -84,7 +95,9 @@ class RecognitionEngine:
         """Predict the top classes from one variable-length landmark sequence."""
 
         validate_sequence(sequence, "landmark sequence")
-        if not np.any(sequence[:, 132:] != 0.0):
+        hand_detected = np.any(sequence[:, 132:] != 0.0, axis=1)
+        required_hand_frames = max(MIN_HAND_FRAMES, int(np.ceil(len(sequence) * MIN_HAND_FRAME_FRACTION)))
+        if int(hand_detected.sum()) < required_hand_frames:
             return {
                 "recognized": False,
                 "gloss": None,
@@ -92,12 +105,17 @@ class RecognitionEngine:
                 "confidence": 0.0,
                 "top_predictions": [],
                 "message": (
-                    "No hand landmarks were detected. Move closer, improve the lighting, "
-                    "and keep your signing hand visible."
+                    "No hand landmarks were visible for long enough to recognize a sign. Move closer, "
+                    "improve the lighting, and keep your signing hand visible throughout the clip."
                 ),
             }
 
-        model_input = resample_sequence(sequence, self.sequence_length)
+        resampler = (
+            resample_sequence
+            if getattr(self, "preprocessing_version", 1) >= 2
+            else resample_sequence_legacy
+        )
+        model_input = resampler(sequence, self.sequence_length)
         input_tensor = torch.from_numpy(model_input).unsqueeze(0).to(self.device)
         with self._prediction_lock, torch.inference_mode():
             logits = self.model(input_tensor)
@@ -112,6 +130,27 @@ class RecognitionEngine:
             for index in top_indices
         ]
         top = top_predictions[0]
+        if is_no_sign(top["gloss"]):
+            return {
+                "recognized": False,
+                "gloss": None,
+                "english_text": None,
+                "confidence": top["confidence"],
+                "top_predictions": top_predictions,
+                "message": "No supported sign was detected in this clip.",
+            }
+        if top["confidence"] < getattr(self, "minimum_confidence", 0.0):
+            return {
+                "recognized": False,
+                "gloss": None,
+                "english_text": None,
+                "confidence": top["confidence"],
+                "top_predictions": top_predictions,
+                "message": (
+                    "The model is not confident enough to identify a supported sign. "
+                    "Try again with one sign centered in the frame."
+                ),
+            }
         return {
             "recognized": True,
             "gloss": top["gloss"],
@@ -175,11 +214,21 @@ class RecognitionEngine:
                     "Video frames must not exceed 1920×1080 pixels."
                 )
 
+            reported_frame_count = max(0, int(capture.get(cv2.CAP_PROP_FRAME_COUNT)))
+            if reported_frame_count > MAX_VIDEO_FRAMES:
+                raise MediaTooLargeError(
+                    f"Videos must contain no more than {MAX_VIDEO_FRAMES} frames."
+                )
+            sampling_stride = max(
+                1, int(np.ceil(reported_frame_count / MAX_LANDMARK_FRAMES))
+            )
+            decoded_frame_count = 0
             while True:
                 ok, frame = capture.read()
                 if not ok:
                     break
-                if len(frames) >= MAX_VIDEO_FRAMES:
+                decoded_frame_count += 1
+                if decoded_frame_count > MAX_VIDEO_FRAMES:
                     raise MediaTooLargeError(
                         f"Videos must contain no more than {MAX_VIDEO_FRAMES} frames."
                     )
@@ -190,7 +239,8 @@ class RecognitionEngine:
                     )
                 if mirror_horizontal:
                     frame = cv2.flip(frame, 1)
-                frames.append(self.extract_frame(frame, extractor))
+                if (decoded_frame_count - 1) % sampling_stride == 0:
+                    frames.append(self.extract_frame(frame, extractor))
         finally:
             if capture is not None:
                 capture.release()
@@ -223,6 +273,19 @@ def configured_checkpoints() -> dict[str, Path]:
 
 def configured_device() -> str:
     return os.environ.get("SIGN_MODEL_DEVICE", "auto")
+
+
+def configured_minimum_confidence() -> float:
+    """Read an optional, validation-calibrated rejection threshold."""
+
+    raw_value = os.environ.get("SIGN_MIN_CONFIDENCE", "0")
+    try:
+        value = float(raw_value)
+    except ValueError as error:
+        raise ValueError("SIGN_MIN_CONFIDENCE must be a number between 0 and 1.") from error
+    if not 0.0 <= value <= 1.0:
+        raise ValueError("SIGN_MIN_CONFIDENCE must be a number between 0 and 1.")
+    return value
 
 
 def configured_frontend_origins() -> list[str]:

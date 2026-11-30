@@ -200,6 +200,12 @@ function App() {
   }, [checkBackend]);
 
   useEffect(() => {
+    if (uploadModel === "include50" && modelInfo?.models?.include50?.available === false) {
+      setUploadModel("custom");
+    }
+  }, [modelInfo, uploadModel]);
+
+  useEffect(() => {
     if (!videoFile) {
       setVideoPreviewUrl("");
       return;
@@ -479,6 +485,8 @@ function App() {
     latestPrediction?.gloss || latestPrediction?.label || "—";
   const supportedLabels =
     modelInfo?.supported_labels || modelInfo?.labels || [];
+  const customModelAvailable = modelInfo?.models?.custom?.available !== false;
+  const include50ModelAvailable = modelInfo?.models?.include50?.available !== false;
   const alternativePredictions =
     (videoResult?.top_predictions || latestPrediction?.top_predictions)?.slice(1) ??
     [];
@@ -654,6 +662,11 @@ function App() {
                     </div>
                   )}
                 </div>
+                <div className="capture-checklist" aria-label="How to capture a sign">
+                  <span><b>01</b> Keep shoulders and hands in frame</span>
+                  <span><b>02</b> Perform one supported sign</span>
+                  <span><b>03</b> Hold the camera steady for 3 seconds</span>
+                </div>
                 {isCameraOn && streamMessage && (
                   <p className="stream-feedback" role="status" aria-live="polite">
                     {streamMessage}
@@ -710,8 +723,12 @@ function App() {
                       )
                     }
                   >
-                    <option value="custom">My signs (5 labels) — recommended</option>
-                    <option value="include50">INCLUDE-50 (50 labels)</option>
+                    <option value="custom" disabled={!customModelAvailable}>
+                      My signs (5 labels) — recommended
+                    </option>
+                    <option value="include50" disabled={!include50ModelAvailable}>
+                      INCLUDE-50 (50 labels){include50ModelAvailable ? "" : " — unavailable"}
+                    </option>
                   </select>
                   <span>Choose the dataset that matches the sign in your clip.</span>
                 </div>
@@ -833,9 +850,15 @@ function App() {
                 <div className="section-kicker">MODEL STATUS</div>
                 <div className="model-status-row">
                   <span className={`model-status-dot ${apiStatus === "online" ? "ready" : ""}`} />
-                  <strong>{apiStatus === "online" ? "Two recognition models ready" : "Waiting for backend"}</strong>
+                  <strong>{apiStatus === "online" ? "Recognition workspace ready" : "Waiting for backend"}</strong>
                 </div>
-                <p>{apiStatus === "online" ? "Custom model for live camera; INCLUDE-50 model for uploaded videos." : "The website is ready. Start FastAPI when model training is complete."}</p>
+                <p>{apiStatus === "online" ? "Custom model for live camera; choose INCLUDE-50 only for matching dataset clips." : "The website is ready. Start FastAPI when model training is complete."}</p>
+                {apiStatus === "online" && (
+                  <div className="model-profile-list">
+                    <span className={customModelAvailable ? "ready" : "unavailable"}>Custom live model</span>
+                    <span className={include50ModelAvailable ? "ready" : "unavailable"}>INCLUDE-50 upload model</span>
+                  </div>
+                )}
                 {supportedLabels.length > 0 && (
                   <div className="label-chips">
                     {supportedLabels.slice(0, 8).map((label) => <span key={label}>{formatName(label)}</span>)}

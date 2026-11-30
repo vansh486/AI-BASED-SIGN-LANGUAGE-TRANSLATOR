@@ -292,3 +292,135 @@ textarea::placeholder { color: #b0b6ae; }
 .alternative-predictions > div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .alternative-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 7px; border: 1px solid #e8ece5; border-radius: 6px; color: #718071; background: #fbfcfa; font-size: 8px; text-transform: capitalize; }
 .alternative-chip small { color: #a1a99e; font-size: 7px; }
+
+/* Product finish: depth, capture guidance, and clear system state without
+   pretending that the prototype performs continuous translation. */
+body {
+  background:
+    radial-gradient(circle at 74% -10%, #e4f1dc 0, transparent 31rem),
+    radial-gradient(circle at -8% 92%, #edf0d9 0, transparent 28rem),
+    #f6f7f2;
+}
+.sidebar {
+  background: linear-gradient(180deg, #fbfdf9 0%, #f1f5ed 100%);
+  box-shadow: 12px 0 32px #29401908;
+}
+.topbar { backdrop-filter: blur(14px); }
+.page-heading { position: relative; }
+.page-heading::after {
+  position: absolute;
+  right: 156px;
+  bottom: -19px;
+  width: 88px;
+  height: 1px;
+  content: "";
+  background: linear-gradient(90deg, transparent, #9bbc78, transparent);
+}
+.panel {
+  border-color: #e4eae1;
+  box-shadow: 0 15px 42px #23381a0a, 0 2px 7px #23381a06;
+}
+.camera-stage {
+  isolation: isolate;
+  border-color: #d8e4d3;
+  box-shadow: inset 0 0 0 1px #ffffff8c, 0 12px 24px #263c1a0d;
+}
+.camera-stage::before { border-color: #c6d8bf; }
+.camera-active::after {
+  display: block;
+  z-index: 3;
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: auto;
+  height: 2px;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, transparent, #d9f49d, transparent);
+  box-shadow: 0 0 18px #d9f49d;
+  animation: camera-scan 3s ease-in-out infinite;
+}
+.camera-overlay span { box-shadow: 0 5px 14px #07150b33; }
+.capture-checklist {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+.capture-checklist span {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px;
+  border: 1px solid #e8eee4;
+  border-radius: 8px;
+  color: #758073;
+  background: linear-gradient(135deg, #fbfdf9, #f4f8f1);
+  font-size: 8px;
+  line-height: 1.35;
+}
+.capture-checklist b {
+  color: #3c8058;
+  font-size: 8px;
+  letter-spacing: .4px;
+}
+.button-primary { background: linear-gradient(135deg, #347c57, #286747); }
+.button-primary:hover:not(:disabled) { background: linear-gradient(135deg, #286c49, #1f583a); }
+.prediction-word {
+  background: linear-gradient(125deg, #1f6945, #6c9d58);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.prediction-word.muted { -webkit-text-fill-color: #c1c7bd; }
+.result-panel { position: relative; overflow: hidden; }
+.result-panel::before {
+  position: absolute;
+  top: -44px;
+  right: -42px;
+  width: 132px;
+  height: 132px;
+  border: 1px solid #d9e8d5;
+  border-radius: 50%;
+  content: "";
+  box-shadow: 0 0 0 16px #f4f8f120, 0 0 0 32px #f4f8f110;
+}
+.result-panel > * { position: relative; }
+.model-profile-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 9px 0 0 16px;
+}
+.model-profile-list span {
+  padding: 4px 7px;
+  border-radius: 99px;
+  font-size: 8px;
+  font-weight: 700;
+}
+.model-profile-list .ready { color: #397653; background: #e9f4eb; }
+.model-profile-list .unavailable { color: #986047; background: #fff1eb; }
+.avatar-viewer-shell { box-shadow: inset 0 0 0 1px #ffffffa6, 0 10px 24px #3042260d; }
+.avatar-viewer-shell::before {
+  position: absolute;
+  inset: 12px;
+  border: 1px solid #d8e4d4;
+  border-radius: 9px;
+  content: "";
+  pointer-events: none;
+}
+@keyframes camera-scan {
+  0%, 100% { transform: translateY(0); opacity: .5; }
+  50% { transform: translateY(232px); opacity: 1; }
+}
+@media (max-width: 760px) {
+  .capture-checklist { grid-template-columns: 1fr; }
+  .capture-checklist span { min-height: auto; }
+  .page-heading::after { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camera-active::after, .status-dot.checking { animation: none; }
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}

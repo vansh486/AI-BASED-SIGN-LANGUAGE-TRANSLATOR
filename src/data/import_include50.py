@@ -143,6 +143,11 @@ def import_include50(
                 ):
                     print(f"[{row_number}/{len(rows)}] Already imported: {relative_video_path}")
                     continue
+                raise ValueError(
+                    "An existing processed file has no matching provenance record: "
+                    f"{output_path}. Refusing to attach it to {relative_video_path}; "
+                    "remove the stale file and re-run the importer."
+                )
             else:
                 sequence = extract_video_sequence(
                     source_root.joinpath(*PurePosixPath(relative_video_path).parts),

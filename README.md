@@ -72,7 +72,7 @@ The datasets are **not merged**. Each checkpoint has its own labels and is selec
 | Uploaded video (default) | Local recorded dataset | 5 | `models/stgcn_transformer.pt` |
 | Uploaded video (optional) | INCLUDE-50 | 50 | `models/include50_stgcn_transformer.pt` |
 
-The API loads both checkpoints when it starts. Therefore, both checkpoint files must be available unless the checkpoint configuration is changed. Each model can only predict a label from its own vocabulary.
+The API attempts to load both checkpoints when it starts. The custom model is required for live camera recognition; INCLUDE-50 is optional and is reported as unavailable in the UI/API if its checkpoint cannot load. Each model can only predict a label from its own vocabulary.
 
 The local processed data currently contains 75 sequences (15 examples for each of the five labels). INCLUDE-50's local processed set has 943 indexed sequences: 675 train, 77 validation, and 191 test, using its recorded official split. These datasets, source videos, manifests, and model checkpoints are local machine assets; most are ignored by Git. A new clone does not necessarily contain them.
 
@@ -220,6 +220,7 @@ Optional PowerShell configuration:
 $env:SIGN_CUSTOM_MODEL_CHECKPOINT = "models/stgcn_transformer.pt"
 $env:SIGN_INCLUDE50_MODEL_CHECKPOINT = "models/include50_stgcn_transformer.pt"
 $env:SIGN_MODEL_DEVICE = "auto" # or "cpu" / "cuda"
+$env:SIGN_MIN_CONFIDENCE = "0" # set only after validation calibration
 ```
 
 The API accepts the older `SIGN_MODEL_CHECKPOINT` setting as a shared fallback when profile-specific settings are unset. The default frontend origins include Vite's usual `http://localhost:5173` and `http://127.0.0.1:5173` plus fallback port `5174`. If Vite selects another port, set `SIGN_FRONTEND_ORIGINS` to a comma-separated origin list before starting the API. Interactive API documentation is at `http://127.0.0.1:8000/docs`.
@@ -252,7 +253,7 @@ npm run build
 | `POST /api/v1/speech-to-sign` | Accepts JSON text and returns known glosses, unmatched words, and an empty motion list. |
 | `WS /ws/recognize` | Optional WebSocket client path for custom-model live recognition. Send `{"type":"capture"}` and binary JPEG frames; the API processes 20 frames. The React camera currently uses the REST video endpoint instead. |
 
-The video endpoint extracts landmarks on the backend, selects the requested checkpoint, and responds with a gloss, confidence score, and top alternatives. The uploaded-video selector defaults to the custom model because the local webcam clips and five-sign vocabulary match that model; choose INCLUDE-50 only for clips from that dataset/domain. Some selfie-camera recordings are horizontally mirrored. If the clip visibly appears mirrored and the prediction is wrong, enable the mirror option to flip frames before landmark extraction. Confidence is a model score, not a guarantee of correctness. A no-hand input is reported rather than automatically assigned a sign.
+The video endpoint extracts landmarks on the backend, selects the requested checkpoint, and responds with a gloss, confidence score, and top alternatives. The uploaded-video selector defaults to the custom model because the local webcam clips and five-sign vocabulary match that model; choose INCLUDE-50 only for clips from that dataset/domain. Some selfie-camera recordings are horizontally mirrored. If the clip visibly appears mirrored and the prediction is wrong, enable the mirror option to flip frames before landmark extraction. Confidence is a model score, not a guarantee of correctness. Clips without sufficiently persistent hand tracking are rejected rather than automatically assigned a sign. For a trained `no_sign` class, set `SIGN_MIN_CONFIDENCE` only from held-out validation results; an arbitrary threshold is not evidence of reliability.
 
 ## Collect, prepare, train, and test
 
@@ -299,6 +300,8 @@ INCLUDE-50 model (use the source dataset's official split):
 
 Training defaults to `stgcn_transformer`; pass `--model-type baseline` to train the frame-wise baseline. The trainer saves the best validation checkpoint and a `.metrics.json` report beside it. The test split should be reserved for final evaluation rather than model tuning. For future custom recordings, prefer `--split-by signer` or `--split-by session`; these require enough documented groups for every class.
 
+Newly trained checkpoints use preprocessing version 2, which keeps hand-presence and pose-visibility states categorical during temporal resampling. Existing local checkpoints use the legacy preprocessing path for compatibility; retrain both deployed models before comparing new and old metrics.
+
 Standalone Python webcam demo:
 
 ```powershell
@@ -315,7 +318,7 @@ Run the Python tests from the repository root:
 
 ## Limitations and next research steps
 
-1. Record more custom examples from multiple signers, sessions, lighting conditions, distances, and camera angles; include a well-defined `no_sign` class.
+1. Record more custom examples from multiple signers, sessions, lighting conditions, distances, and camera angles; include a well-defined `no_sign` class. The checked-in five-class data cannot be used to validate unknown-sign rejection.
 2. Use signer-held-out evaluation for claims about unseen people. Report per-class metrics, confusion matrices, and multiple-run variability.
 3. Compare the ST-GCN + Transformer against the included frame-wise baseline on the **same data, preprocessing, split, and evaluation protocol**.
 4. For continuous translation, collect continuous signing with time-aligned gloss annotations and develop/test a sentence-level recognition and translation model.

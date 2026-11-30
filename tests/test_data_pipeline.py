@@ -59,11 +59,22 @@ class DataPipelineTests(unittest.TestCase):
     def test_resampling_preserves_sequence_endpoints(self) -> None:
         sequence = np.zeros((4, FEATURE_DIM), dtype=np.float32)
         sequence[:, 0] = [0.0, 1.0, 2.0, 3.0]
+        sequence[:, 3] = 1.0
         resampled = resample_sequence(sequence, 7)
 
         self.assertEqual(resampled.shape, (7, FEATURE_DIM))
         self.assertEqual(resampled[0, 0], 0.0)
         self.assertEqual(resampled[-1, 0], 3.0)
+
+    def test_resampling_never_invents_a_missing_hand(self) -> None:
+        sequence = np.zeros((4, FEATURE_DIM), dtype=np.float32)
+        sequence[:, 3] = 1.0
+        sequence[2:, 132:195] = 0.5
+
+        resampled = resample_sequence(sequence, 7)
+
+        self.assertTrue(np.array_equal(resampled[:3, 132:195], np.zeros((3, 63))))
+        self.assertTrue(np.any(resampled[3:, 132:195] != 0.0))
 
     def test_processed_dataset_and_stratified_splits_are_complete(self) -> None:
         dataset = ISLSequenceDataset(Path("data/processed"), sequence_length=90)

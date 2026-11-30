@@ -57,6 +57,59 @@ def resample_sequence(sequence: np.ndarray, sequence_length: int) -> np.ndarray:
 
     source_positions = np.arange(len(array), dtype=np.float32)
     target_positions = np.linspace(0, len(array) - 1, sequence_length, dtype=np.float32)
+    nearest_indices = np.rint(target_positions).astype(np.intp)
+
+    # Coordinates are continuous, but MediaPipe visibility and an all-zero hand are
+    # categorical states. Interpolating every flat value would turn a missing hand
+    # into a small, artificial hand while it enters or leaves frame.
+    resampled = np.zeros((sequence_length, FEATURE_DIM), dtype=np.float32)
+    pose = array[:, :132].reshape(-1, 33, 4)
+    resampled_pose = resampled[:, :132].reshape(-1, 33, 4)
+    for landmark_index in range(33):
+        visible = pose[:, landmark_index, 3] > 0.0
+        resampled_pose[:, landmark_index, 3] = pose[nearest_indices, landmark_index, 3]
+        if visible.any():
+            for coordinate_index in range(3):
+                resampled_pose[:, landmark_index, coordinate_index] = np.interp(
+                    target_positions,
+                    source_positions[visible],
+                    pose[visible, landmark_index, coordinate_index],
+                )
+        resampled_pose[resampled_pose[:, landmark_index, 3] <= 0.0, landmark_index, :3] = 0.0
+
+    for start in (132, 195):
+        hand = array[:, start : start + 63].reshape(-1, 21, 3)
+        resampled_hand = resampled[:, start : start + 63].reshape(-1, 21, 3)
+        hand_present = np.any(hand != 0.0, axis=(1, 2))
+        if not hand_present.any():
+            continue
+        for landmark_index in range(21):
+            for coordinate_index in range(3):
+                resampled_hand[:, landmark_index, coordinate_index] = np.interp(
+                    target_positions,
+                    source_positions[hand_present],
+                    hand[hand_present, landmark_index, coordinate_index],
+                )
+        resampled_hand[~hand_present[nearest_indices]] = 0.0
+    return resampled
+
+
+def resample_sequence_legacy(sequence: np.ndarray, sequence_length: int) -> np.ndarray:
+    """Reproduce the original all-feature interpolation for old checkpoints only.
+
+    New training uses :func:`resample_sequence`. This compatibility path prevents a
+    silent preprocessing mismatch for checkpoints produced before categorical hand
+    and visibility states were preserved.
+    """
+
+    if sequence_length <= 0:
+        raise ValueError("sequence_length must be greater than zero.")
+    array = np.asarray(sequence, dtype=np.float32)
+    validate_sequence(array, "sequence")
+    if len(array) == sequence_length:
+        return np.ascontiguousarray(array)
+    source_positions = np.arange(len(array), dtype=np.float32)
+    target_positions = np.linspace(0, len(array) - 1, sequence_length, dtype=np.float32)
     resampled = np.empty((sequence_length, array.shape[1]), dtype=np.float32)
     for feature_index in range(array.shape[1]):
         resampled[:, feature_index] = np.interp(

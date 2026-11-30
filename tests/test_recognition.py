@@ -114,6 +114,22 @@ class RecognitionEngineTests(unittest.TestCase):
         self.assertEqual(result["gloss"], "thank_you")
         self.assertEqual(result["english_text"], "Thank you")
 
+    def test_no_sign_checkpoint_prediction_is_rejected(self) -> None:
+        engine = RecognitionEngine.__new__(RecognitionEngine)
+        engine.sequence_length = 20
+        engine.model = Mock(return_value=torch.tensor([[0.9, 0.1]]))
+        engine.device = torch.device("cpu")
+        engine.class_names = ["no_sign", "hello"]
+        engine._prediction_lock = Lock()
+        sequence = np.zeros((20, FEATURE_DIM), dtype=np.float32)
+        sequence[:, 132] = 0.5
+
+        result = engine.predict_landmarks(sequence)
+
+        self.assertFalse(result["recognized"])
+        self.assertIsNone(result["gloss"])
+        self.assertIn("No supported sign", result["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
