@@ -14,12 +14,9 @@ export type ModelInfo = ModelProfile & {
   features?: {
     live_sign_recognition?: boolean;
     video_prediction?: boolean;
-    speech_to_sign?: boolean;
     text_to_gloss?: boolean;
     english_translation?: boolean;
     gloss_to_english?: boolean;
-    text_to_speech?: boolean;
-    avatar_motion?: boolean;
   };
   models?: Partial<Record<"custom" | "include50", ModelProfile>>;
 };
@@ -49,14 +46,6 @@ export type VideoPrediction = {
   message?: string;
   english_text?: string | null;
   top_predictions?: Array<{ gloss: string; confidence: number }>;
-};
-
-export type SpeechToSignResult = {
-  recognized_text?: string;
-  glosses: string[];
-  unmatched_words?: string[];
-  motions?: Array<{ gloss: string; animation_id: string }>;
-  message?: string;
 };
 
 const API_BASE_URL = (
@@ -111,16 +100,6 @@ export async function predictVideo(
   form.append("model", model);
   form.append("mirror_horizontal", String(mirrorHorizontal));
   return request("/api/v1/predict-video", { method: "POST", body: form });
-}
-
-export async function translateSpeechToSign(
-  text: string,
-): Promise<SpeechToSignResult> {
-  return request("/api/v1/speech-to-sign", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
-  });
 }
 
 export function openRecognitionSocket(
