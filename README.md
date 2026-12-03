@@ -39,9 +39,8 @@ React frontend ── video file ──> FastAPI
         └── gloss + confidence + English display word
                 │
                 └── browser speech synthesis (when the user presses Speak)
-```
 
-### Text or dictation to a gloss preview
+# Text or dictation to a gloss preview
 
 text
 Typed text ─┐
@@ -51,11 +50,11 @@ Voice input ┘                                                     └-> idle 3
 
 The browser's voice recognition only fills the text field; the user still presses **Prepare signs**. The API matches known words and phrases, lists unmatched words, and returns an empty `motions` list. There is no sentence-aware translation model or avatar motion playback.
 
-### What one model input contains
+# What one model input contains
 
-MediaPipe landmarks are stored as a sequence with shape `[frames, 258]`:
+MediaPipe landmarks are stored as a sequence with shape `[frames, 258]
 
-- 33 pose landmarks × 4 values (`x`, `y`, `z`, visibility) = 132 values.
+- 33 pose landmarks × 4 values (x, y, z, visibility) = 132 values.
 - 21 left-hand landmarks × 3 values = 63 values.
 - 21 right-hand landmarks × 3 values = 63 values.
 - Total: 258 values per frame and 75 body/hand joints.
