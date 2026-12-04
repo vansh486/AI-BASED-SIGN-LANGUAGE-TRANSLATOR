@@ -315,23 +315,4 @@ Run the Python tests from the repository root:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-## Limitations and next research steps
-
-1. Record more custom examples from multiple signers, sessions, lighting conditions, distances, and camera angles; include a well-defined `no_sign` class. The checked-in five-class data cannot be used to validate unknown-sign rejection.
-2. Use signer-held-out evaluation for claims about unseen people. Report per-class metrics, confusion matrices, and multiple-run variability.
-3. Compare the ST-GCN + Transformer against the included frame-wise baseline on the **same data, preprocessing, split, and evaluation protocol**.
-4. For continuous translation, collect continuous signing with time-aligned gloss annotations and develop/test a sentence-level recognition and translation model.
-5. Replace the fixed word lookup with an appropriately evaluated language/gloss model; connect licensed, reviewed sign motions to avatar animation before claiming sign generation.
-6. Add broader integration tests and deployment configuration after the model/data workflow is stable.
-
-## Questions a supervisor may ask
-
-**Is this a proper ST-GCN and Transformer, or simple code?** The active model has a graph over pose/hand landmarks, learnable graph edge weighting, spatial aggregation, temporal graph convolutions, a Transformer encoder, attention pooling, and a classifier head. It is implemented in this repository rather than using an off-the-shelf pretrained sign-language model.
-
-**Are both datasets used in one model?** No. They produce separate checkpoints and label spaces; the live camera uses the custom model, and uploaded files default to custom with INCLUDE-50 available as a selectable alternative.
-
-**Does the reverse direction translate speech into signs?** Not fully. Dictation is a browser feature, and the API only looks up supported words/phrases as gloss labels. There is no grammar-aware translation or signing avatar animation.
-
-**Can we say our model is better than published research?** Not from the current results. A defensible comparison requires a shared benchmark and evaluation protocol. Current results are evidence of prototype performance only.
-
-**What is the next most important step?** Expand and document signer-diverse data, then evaluate on signers excluded from training before making real-world accuracy claims.
+Thank You For Give A Time For Read My Project Readme.
