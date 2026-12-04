@@ -315,4 +315,4 @@ Run the Python tests from the repository root:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-Thank You For Give A Time For Read My Project Readme.
+Thank You For Giving A Time For Read My Project Readme.
