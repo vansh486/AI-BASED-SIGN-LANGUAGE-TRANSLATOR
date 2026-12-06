@@ -85,7 +85,7 @@ The local processed data currently contains 75 sequences (15 examples for each o
 
 These are project-specific reported measurements, not directly comparable scores. They do not prove that the system is more accurate than another research project.
 
-## Research background and honest comparison
+## Research background and comparison
 
 The design uses established ideas rather than claiming a new recognition algorithm:
 
