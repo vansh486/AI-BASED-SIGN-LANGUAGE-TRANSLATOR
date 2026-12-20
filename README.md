@@ -316,5 +316,3 @@ Run the Python tests from the repository root:
 ```
 
 Thank You For Giving A Time For Read My Project Readme.
-
-👍👍
